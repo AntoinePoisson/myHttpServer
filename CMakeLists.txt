@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(Zia)
+project(myHttpServer)
 
 ## Setup
 set(CMAKE_CXX_STANDARD 17)
@@ -53,10 +53,10 @@ if(UNIX) ## Linux
     conan_basic_setup()
 
     ## Generate Executable
-    add_executable(zia ${MAIN} ${SOURCES})
+    add_executable(myhttpserver ${MAIN} ${SOURCES})
 
     ## Linking Library
-    target_link_libraries(zia ${CONAN_LIBS} ${FLAGS})
+    target_link_libraries(myhttpserver ${CONAN_LIBS} ${FLAGS})
 
     ## Generer Modules
     add_subdirectory(modules)
@@ -76,14 +76,14 @@ if(UNIX) ## Linux
     enable_testing()
 
     # Generate Binary
-    add_executable(zia_tests EXCLUDE_FROM_ALL ${SOURCES_TESTS} ${SOURCES})
+    add_executable(myhttpserver_tests EXCLUDE_FROM_ALL ${SOURCES_TESTS} ${SOURCES})
 
     # Linking Binary and Libs
-    target_link_libraries(zia_tests ${CONAN_LIBS} ${FLAGS_TEST})
+    target_link_libraries(myhttpserver_tests ${CONAN_LIBS} ${FLAGS_TEST})
 
     # Addings CMake Rules for only compile tests
     add_custom_target(tests_run)
-    add_dependencies(tests_run zia_tests)
+    add_dependencies(tests_run myhttpserver_tests)
     ######################################
 
 
@@ -93,10 +93,10 @@ else() ## Windows
     conan_basic_setup()
 
     ## Generate Executable
-    add_executable(zia ${MAIN} ${SOURCES})
+    add_executable(myhttpserver ${MAIN} ${SOURCES})
 
     ## Linking Library
-    target_link_libraries(zia ${CONAN_LIBS})
+    target_link_libraries(myhttpserver ${CONAN_LIBS})
 
     ## Generer Modules
     add_subdirectory(modules)

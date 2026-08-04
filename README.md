@@ -1,96 +1,114 @@
-# Zia
+# myHttpServer — HTTP/1.1 server whose request handling lives in runtime-loaded modules
 
-**(Link to Repo: https://github.com/AntoinePoisson/Zia)**
+[![Part of Old-School-Projects](https://img.shields.io/badge/Part_of-Old--School--Projects-24292e?style=for-the-badge&logo=github&logoColor=white)](https://github.com/AntoinePoisson/Old-School-Projects)
+[![Live site](https://img.shields.io/badge/Live-back--in--school.jasd.co-0969da?style=for-the-badge)](https://back-in-school.jasd.co)
 
-3rd year student project at Epitech which consists in creating a working HTTP/HTTPS server from scratch.
+A multi-threaded HTTP/HTTPS server written in C++17 on top of Boost.Asio and OpenSSL. The core
+owns only sockets, threads and a request queue: protocol parsing, TLS, static file serving and
+CGI all live in shared libraries opened with `dlopen` at startup. Editing the configuration or
+replacing a `.so` on disk rebuilds the server in place, without stopping the process.
 
-## Installation
+> Historical project, written in 2021 during the third year at Epitech, preserved as it was.
+> The subject was named "Zia" — the C++ namespace still carries that name.
 
-To compile Zia, just run the bash script called "run.sh" by using the command "./run.sh" otherwise if it is not working properly you can use this one instead "bash run.sh".
-
-Now that you have compiled the program, there should be a server running. You can either manually start a server by running the program called "zia" located at "build" and then "bin", or you can simply hit the following command: "./build/bin/zia".
-
-## How to use ?
-
-You have to keep in mind that there is an argument to type in, which is the path to the configuration file.
-If you really need further information, just put "-h" or "--help" and then a whole bunch of information will show up.
-
-e.g.: "./build/bin/zia --help"
-
-Here is another exemple on how to specify a configuration file path.
-
-e.g.: "./build/bin/zia ./config.json"
-
-## Configuration
-
-Please remind that the configuration file shall always be in JSON format (a.k.a.: JavaScript Object Notation).
-
-By default, if you don't specify a configuration path, the program selects "./config.json".
-If you provide a wrong configuration file, the server will never start.
-Also make sure your JSON syntax is perfect, any configuration mistyped will result in a swift exit and will return 84.
-
-Keep in mind that any configuration provided will result in a reboot on each update you do on the configuration file, or on any module described in it. The detection threshold is .33s.
-
-Now let's dive right in the configuration section.
-
-e.g.: Look at the following configuration file example :
+## Architecture
 
 ```
-{
-  "servers": [
-    {
-      "ip": "127.0.0.1",
-      "port": 80,
-      "log": "./resources/log/Core.log",
-      "secure": false
-    },
-    {
-      "ip": "127.0.0.1",
-      "port": 443,
-      "log": "./resources/log/Core.log",
-      "secure": true
-    }
-  ],
-  "logger": {
-    "path": "./build/modules/lib/libModuleLogger",
-    "conf": "./modules/logger/conf/config.json"
-  },
-  "connection_wrapper": {
-    "path": "./build/modules/lib/libModuleConnectionWrapper",
-    "conf": "./modules/connection_wrapper/conf/config.json"
-  },
-  "parser": {
-    "path": "./build/modules/lib/libModuleParser",
-    "conf": "./modules/parser/conf/config.json"
-  },
-  "handlers": [
-    {
-      "path": "./build/modules/lib/libModuleHtmlHandler",
-      "conf": "./modules/html_handler/conf/config.json"
-    },
-    {
-      "path": "./build/modules/lib/libModulePhpCgi",
-      "conf": "./modules/php_cgi/conf/config.json"
-    },
-    {
-      "path": "./build/modules/lib/libModulePngHandler",
-      "conf": "./modules/png_handler/conf/config.json"
-    },
-    {
-      "path": "./build/modules/lib/libModuleFileExplorer",
-      "conf": "./modules/file_explorer/conf/config.json"
-    },
-    {
-      "path": "./build/modules/lib/libModuleHeadRequestHandler",
-      "conf": "./modules/head_request_handler/conf/config.json"
-    }
-  ]
-}
+                          ┌──────────────── config.json ◀── FileWatcher thread (333 ms)
+                          ▼                                        │ change → tear down & rebuild
+  accept ──▶ ServerNetwork ──▶ one thread per client ──▶ request queue ──▶ pipeline thread ──▶ write
+             (1 io_context     ConnectionWrapper: plain    (mutex)         every IHandler in
+              per listener)    or TLS, then IParser                        config order
 ```
 
-As a reminder, you shall always have the following modules valid: "connection_wrapper" and "parser" otherwise, the server won't start.
-You also have to get a valid server as described under "servers" section, if you do not, the program will start and won't accept any connection until you update the proper configuration file.
+The design decision worth naming: **a module does not declare what it is**. The loader calls
+`dlsym` for `createConnectionWrapper`, `createHandler`, `createLogger` and `createParser` in
+turn, and the first symbol that resolves determines the module's role. Configuration supplies
+paths, never types.
 
-## Pages and resources
+Two consequences of the threading model are deliberate and visible in the code: parsing is
+parallel (one thread per connection) while handling is not (a single pipeline thread drains the
+queue), and reload is a full teardown of the `Core` object inside a `do/while` in `main` rather
+than a hot swap of individual modules.
 
-You must put your pages and resources (.css, .png, .jpg, .html ...) in the following path relative from the root directory of the server: "./resources/pages", otherwise, the contents will not be taken in account.
+| Module | Kind | Responsibility |
+|---|---|---|
+| `connection_wrapper` | IConnectionWrapper | Wraps the raw socket, plain or OpenSSL, per listener |
+| `parser` | IParser | HTTP/1.1 request parsing, emits requests into the core queue |
+| `html_handler` | IHandler | Serves `.html`, `.css`, `.js` |
+| `png_handler` | IHandler | Serves `.png`, `.jpg`, `.gif` |
+| `php_cgi` | IHandler | Forks `php-cgi`, parses CGI headers back from the pipe |
+| `file_explorer` | IHandler | Generates an HTML directory index |
+| `head_request_handler` | IHandler | Strips the body from `HEAD` responses |
+| `post_request_handler` | IHandler | Writes the request body to the target file |
+| `delete_request_handler` | IHandler | Removes the target file |
+
+`modules/handler/` and `modules/logger/` are the empty templates the API ships with; both
+factories return `nullptr` and neither ends up loaded.
+
+## Features
+
+**HTTP/1.1 parsing.** `GET`, `HEAD`, `POST` and `DELETE`, request-line and header validation,
+query arguments, `Content-Length` bodies and `Transfer-Encoding: chunked`. Malformed or
+unsupported input is answered with 400, 411, 501 or 505; the response serialiser knows 41 status
+codes. A client that sends nothing within 5 seconds gets a 408 and is dropped.
+
+**TLS.** Any listener marked `"secure": true` in the configuration gets its socket wrapped in an
+OpenSSL session — `SSL_accept`, `SSL_read`, `SSL_write` — reading `cert.pem` and `key.pem` from
+the repository root. `run.sh` generates a self-signed pair if they are missing.
+
+**Live reload.** A watcher thread walks the tree every 333 ms comparing write timestamps. When
+the configuration file or any `.so` it references changes, the core is destroyed and rebuilt
+from the new configuration; the process never exits, so listeners come back on their own.
+
+**Several listeners at once.** Each entry under `"servers"` carries its own address, port, log
+file and TLS flag, and runs on its own `io_context` and thread.
+
+**Path-based access control.** `resources/pages/.htaccess` lists paths that the file-serving
+handlers answer with 403 before touching the filesystem.
+
+## Build
+
+Linux, CMake ≥ 3.10, a C++17 compiler, and **Conan 1.x** — the build uses `conanbuildinfo.cmake`
+and `conan_basic_setup()`, which Conan 2 removed. Dependencies are Boost 1.71, OpenSSL 1.1.1,
+nlohmann_json 3.9, zlib, bzip2 and zstd.
+
+```sh
+git clone https://github.com/AntoinePoisson/myHttpServer.git
+cd myHttpServer
+./run.sh build                         # conan install + cmake + make, into build/
+./build/bin/myhttpserver ./config.json # config path is optional, defaults to ./config.json
+```
+
+`run.sh` also takes `re`, `clean`, `fclean`, `debug` (under valgrind), `docker` and `tests`; run
+it with `--help` for the full list. `tests/client.sh <ip> <port>` pipes `tests/request.txt`
+through netcat, which is how the server was exercised by hand.
+
+Building it today needs one adjustment: `run.sh` and the `Dockerfile` register Conan remotes on
+`api.bintray.com`, which was shut down in 2021. Point Conan at `conancenter` instead, and expect
+to relax the pinned dependency versions — several of those revisions are no longer published.
+
+## Scope
+
+Deliberately not a general-purpose server. It targets Linux only: the module loader is compiled
+behind `#ifdef __linux__`, and the Windows branch that CMake still builds returns null from
+every function, so no module can load there. Concurrency stops at the request queue — one thread
+runs every handler for every request — and a compile-time constant caps concurrent clients at 6.
+The gtest target exists and contains no test cases; correctness was checked by hand against real
+clients. The API defines a logger module kind that this implementation never loads: logging goes
+through a built-in file logger instead.
+
+## Context
+
+Individual project, third year at Epitech, 2021. The module API was a specification shared
+across the whole promotion rather than something chosen here, which explains its shape and one
+detail in particular: `IResponse` offers no way to enumerate the headers a handler has set, so
+the serialiser retrieves them all through a sentinel header key defined in `sources/Zia.hpp`.
+That specification is kept unedited in [`docs/api.md`](docs/api.md); it describes the common
+API, not this implementation, and the two diagrams it links to live in another team's repository.
+
+The code is preserved as it was written, including its rough edges. Only the project name (Zappy) was touched since.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

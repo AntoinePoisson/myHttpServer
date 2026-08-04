@@ -31,7 +31,7 @@ then
             echo -e "\n\n\n\n\n\n\n" | openssl req -x509 -nodes -days 365 -newkey rsa:1024 -keyout key.pem -out cert.pem
         fi
         if mkdir -p build && cd build && conan install .. --build=missing && clear && cmake .. -G "Unix Makefiles" && cmake --build . && make -j 4; then
-            ln -sf ./build/bin/zia zia
+            ln -sf ./build/bin/myhttpserver myhttpserver
             #clear
             echo -e '\n ~ \033[0;32mSuccess Build\033[0m ~'
         else
@@ -45,12 +45,12 @@ then
         conan remote add epitech_remote https://api.bintray.com/conan/epitech/public-conan
         conan remote add conancenter https://api.bintray.com/conan/conan/conan-center
         conan profile new default --detect
-        echo -e '\n ~ \033[0;32mBuilding Zia ...\033[0m ~'
+        echo -e '\n ~ \033[0;32mBuilding myHttpServer ...\033[0m ~'
         mkdir -p build
         cd build
         conan install ..
         cmake ..
-        msbuild zia.vcxproj
+        msbuild myhttpserver.vcxproj
         echo -e '\n ~ \033[0;32mSuccess Build\033[0m ~'
     fi
     exit 0
@@ -61,7 +61,7 @@ if [[ "$arg" == "re" || "$arg" == "rebuild" || "$arg" == "rebuilding" || "$arg" 
 then
     if [ -d "./build/" ]; then
         rm -fr ./resources/log/*
-        rm -f ./CMakeFiles/ ./CMakeCache.txt ./cmake_install.cmake ./zia run ./zia_tests
+        rm -f ./CMakeFiles/ ./CMakeCache.txt ./cmake_install.cmake ./myhttpserver run ./myhttpserver_tests
         rm -fr ./build/
         echo -e "\033[0;34m  [Done]: Remove Previous Build files.\033[0m"
     fi
@@ -72,7 +72,7 @@ then
             echo -e "\n\n\n\n\n\n\n" | openssl req -x509 -nodes -days 365 -newkey rsa:1024 -keyout key.pem -out cert.pem
         fi
         if mkdir -p build && cd build && conan install .. --build=missing && clear && cmake .. -G "Unix Makefiles" && cmake --build . && make -j 4; then
-            ln -sf ./build/bin/zia zia
+            ln -sf ./build/bin/myhttpserver myhttpserver
             #clear
             echo -e '\n ~ \033[0;32mSuccess Re-Build\033[0m ~'
         else
@@ -86,12 +86,12 @@ then
         conan remote add epitech_remote https://api.bintray.com/conan/epitech/public-conan
         conan remote add conancenter https://api.bintray.com/conan/conan/conan-center
         conan profile new default --detect
-        echo -e '\n ~ \033[0;32mBuilding Zia ...\033[0m ~'
+        echo -e '\n ~ \033[0;32mBuilding myHttpServer ...\033[0m ~'
         mkdir -p build
         cd build
         conan install ..
         cmake ..
-        msbuild zia.vcxproj
+        msbuild myhttpserver.vcxproj
         echo -e '\n ~ \033[0;32mSuccess Build\033[0m ~'
     fi
     exit 0
@@ -105,7 +105,7 @@ then
     rm -fr *~ *.pem
     rm -fr \#*#
     rm -fr .#*
-    rm -f ./CMakeFiles/ ./CMakeCache.txt ./cmake_install.cmake ./zia build/bin/zia run zia_tests
+    rm -f ./CMakeFiles/ ./CMakeCache.txt ./cmake_install.cmake ./myhttpserver build/bin/myhttpserver run myhttpserver_tests
     echo -e "\033[0;34m  [Done]: Cleaning Binary and Useless files.\033[0m"
     exit 0
 fi
@@ -115,7 +115,7 @@ if [[ "$arg" == "fclean" || "$arg" == "fclear" || "$arg" == "fcl" || "$arg" == "
 then
     rm -fr ./resources/log/*
     rm -fr vgcore.* *~ \#*# .#* *.pem
-    rm -f ./CMakeFiles/ ./CMakeCache.txt ./cmake_install.cmake ./zia run zia_tests
+    rm -f ./CMakeFiles/ ./CMakeCache.txt ./cmake_install.cmake ./myhttpserver run myhttpserver_tests
     rm -fr build/
     reset
     echo -e "\033[0;34m  [Done]: Cleaning Building files and Useless files.\033[0m"
@@ -125,9 +125,9 @@ fi
     # Argument docker
 if [[ "$arg" == "docker" || "$arg" == "dock" || "$arg" == "do" || "$arg" == "-do" ]];
 then
-    docker build . -t zia
+    docker build . -t myhttpserver
     echo -e '\n ~ \033[0;32mStart Docker\033[0m ~'
-    docker run -i -t zia /bin/bash
+    docker run -i -t myhttpserver /bin/bash
     exit 0
 fi
 
@@ -149,11 +149,11 @@ fi
     # Argument test
 if [[ "$arg" == "test" || "$arg" == "tests" || "$arg" == "unit_test" || "$arg" == "unit_tests" || "$arg" == "t" || "$arg" == "-t" || "$arg" == "tset" || "$arg" == "tet" ]];
 then
-    if [[ ! -d "./build/" || ! -f ./build/bin/zia_tests ]]; then
+    if [[ ! -d "./build/" || ! -f ./build/bin/myhttpserver_tests ]]; then
         echo -e '\n  \033[0;34m//Building Requirement://\033[0m'
         if [ "$(expr substr $(uname -s) 1 5)" == "Linux" ]; then
             if mkdir -p build && cd build && conan install .. --build=missing && clear && cmake .. -G "Unix Makefiles" && cmake --build . && make -j 4 tests_run; then
-                ln -sf ./bin/zia_tests ../zia_tests
+                ln -sf ./bin/myhttpserver_tests ../myhttpserver_tests
                 echo -e '\n  \033[0;34m//[Done]: Build Tests//\033[0m'
             else
                 echo -e '\n\033[0;31m  /!\\ Failure Build Tests /!\\\033[0m'
@@ -164,10 +164,10 @@ then
             exit 0
         fi
     else
-        ln -sf ./build/bin/zia_tests zia_tests
-        cd build && make -j 4 zia_tests
+        ln -sf ./build/bin/myhttpserver_tests myhttpserver_tests
+        cd build && make -j 4 myhttpserver_tests
     fi
-    ./bin/zia_tests && gcovr
+    ./bin/myhttpserver_tests && gcovr
     exit 0
 fi
 
@@ -190,7 +190,7 @@ then
 fi
 
     # Check If Necessity Building
-if [[ ! -d "./build/" || ! -f ./build/bin/zia ]];
+if [[ ! -d "./build/" || ! -f ./build/bin/myhttpserver ]];
 then
     echo -e '\n  \033[0;34m//Building Requirement://\033[0m'
     if [ "$(expr substr $(uname -s) 1 5)" == "Linux" ]; then
@@ -210,12 +210,12 @@ then
         conan remote add epitech_remote https://api.bintray.com/conan/epitech/public-conan
         conan remote add conancenter https://api.bintray.com/conan/conan/conan-center
         conan profile new default --detect
-        echo -e '\n ~ \033[0;32mBuilding Zia ...\033[0m ~'
+        echo -e '\n ~ \033[0;32mBuilding myHttpServer ...\033[0m ~'
         mkdir -p build
         cd build
         conan install ..
         cmake ..
-        msbuild zia.vcxproj
+        msbuild myhttpserver.vcxproj
         echo -e '\n ~ \033[0;32mSuccess Build\033[0m ~'
         exit 0
     fi
@@ -245,20 +245,20 @@ mkdir -p ./resources/log/
     # Argument debug
 if [[ "$arg" == "debug" || "$arg" == "Debug" || "$arg" == "bug" || "$arg" == "deb" || "$arg" == "-deb" ]];
 then
-    # valgrind --tool=memcheck --leak-check=full ./build/bin/zia
+    # valgrind --tool=memcheck --leak-check=full ./build/bin/myhttpserver
     if [[ "$2" == "sudo" || "$2" == "--sudo" || "$2" == "su" || "$2" == "-su" || "$2" == "-s" ]];
     then
-        sudo valgrind ./build/bin/zia
+        sudo valgrind ./build/bin/myhttpserver
     else
-        valgrind ./build/bin/zia
+        valgrind ./build/bin/myhttpserver
     fi
     exit 0
 fi
 
-# Execute Zia
+# Execute myHttpServer
 if [[ "$arg" == "sudo" || "$arg" == "--sudo" || "$arg" == "su" || "$arg" == "-su" || "$arg" == "-s" ]];
 then
-    sudo ./build/bin/zia
+    sudo ./build/bin/myhttpserver
 else
-    ./build/bin/zia $@
+    ./build/bin/myhttpserver $@
 fi
